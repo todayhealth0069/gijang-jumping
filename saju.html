@@ -169,6 +169,23 @@ header p {
   margin: 10px 0 0;
   line-height: 1.5;
 }
+.leap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.leap-row input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#solar-preview { margin: 6px 0 0; }
+#solar-preview.warn { color: var(--fire); font-weight: 700; }
 
 /* Result View */
 #result-section { display: none; }
@@ -315,7 +332,7 @@ footer {
 
   <section id="form-section" class="card">
     <h2>기본 정보를 알려주세요</h2>
-    <p class="card-sub">양력(태양력) 기준으로 풀어드려요. 태어난 시각을 모르시면 ‘모름’을 골라 주세요. 입력한 정보는 사주 결과 확인과 맞춤 상담 안내에만 사용해요.</p>
+    <p class="card-sub">양력·음력(윤달 포함) 모두 선택해 입력하실 수 있어요. 음력으로 입력하시면 양력으로 자동 변환해 풀어드려요. 태어난 시각을 모르시면 ‘모름’을 골라 주세요. 입력한 정보는 사주 결과 확인과 맞춤 상담 안내에만 사용해요.</p>
 
     <div class="field-group">
       <label class="label" for="in-name">이름</label>
@@ -331,8 +348,17 @@ footer {
     </div>
 
     <div class="field-group">
-      <label class="label" for="in-birth">생년월일 (양력)</label>
-      <input class="input" id="in-birth" type="date" value="1990-05-15">
+      <span class="label">생년월일 구분</span>
+      <div class="seg">
+        <button type="button" class="seg-btn" id="cal-solar" aria-pressed="true" onclick="setCalendar('solar')">양력</button>
+        <button type="button" class="seg-btn" id="cal-lunar" aria-pressed="false" onclick="setCalendar('lunar')">음력</button>
+      </div>
+      <label class="label" for="in-birth" id="birth-label" style="margin-top:12px;">생년월일 (양력)</label>
+      <input class="input" id="in-birth" type="date" value="1990-05-15" oninput="updateSolarPreview()">
+      <div id="lunar-options" style="display:none; margin-top:10px;">
+        <label class="leap-row"><input type="checkbox" id="in-leap" onchange="updateSolarPreview()"><span>윤달이에요</span></label>
+        <p class="note" id="solar-preview" aria-live="polite"></p>
+      </div>
     </div>
 
     <div class="field-group">
@@ -356,7 +382,7 @@ footer {
 
     <div class="err" id="err-msg" role="alert"></div>
     <button type="button" class="btn btn-primary" onclick="runSaju()" style="margin-top:8px;">내 사주 리포트 보기</button>
-    <p class="note">※ 음력 생일이신 경우 양력으로 바꾼 날짜를 입력해 주세요. (절기 경계일 출생자는 ±1시간 차이가 날 수 있어요.)</p>
+    <p class="note">※ 양력·음력(윤달 포함) 모두 선택해 입력하실 수 있어요. 음력으로 입력하시면 양력으로 자동 변환해 풀어드려요. (절기 경계일 출생자는 ±1시간 차이가 날 수 있어요.)</p>
   </section>
 
   <!-- CUSTOMER RESULT -->
@@ -457,12 +483,112 @@ const EL_HEALTH = [
   "수(水) 기운: 체온과 순환, 붓기 관리에 신경 쓰면 좋아요. 몸을 따뜻하게 유지하고 규칙적인 유산소 활동을 권해요."
 ];
 
+// 한국 음력 데이터 1900~2050 (korean_lunar_calendar 0.4.0 공식 테이블 전체 날짜 검증 완료)
+// LUNAR_INFO[y-1900] 비트: bit 0~11 = 월별 일수(1=30일, 0=29일, 1월=bit11 ... 12월=bit0)
+//                          bit 12~15 = 윤달 월(0=윤달 없음), bit 16 = 윤달 일수(1=30일, 0=29일)
+const LUNAR_BASE_YEAR = 1900;
+const LUNAR_BASE_SOLAR_UTC = Date.UTC(1900, 0, 31); // 음력 1900-01-01 = 양력 1900-01-31
+const LUNAR_INFO = [
+  0x084bd, 0x004ae, 0x00a57, 0x0554d, 0x00d26, 0x00d95, 0x14655, 0x0056a, 0x009ad, 0x0255d,
+  0x004ae, 0x06a5b, 0x00a4d, 0x00d25, 0x05da9, 0x00b55, 0x0056a, 0x02ada, 0x0095d, 0x074bb,
+  0x0049b, 0x00a4b, 0x05b4b, 0x006a9, 0x00ad4, 0x04bb5, 0x002b6, 0x0095b, 0x02537, 0x00497,
+  0x06656, 0x00e4a, 0x00ea5, 0x156a9, 0x005b5, 0x002b6, 0x138ae, 0x0092e, 0x17c8d, 0x00c95,
+  0x00d4a, 0x16d8a, 0x00b69, 0x0056d, 0x1425b, 0x0025d, 0x0092d, 0x02d2b, 0x00a95, 0x07d55,
+  0x00b4a, 0x00b55, 0x15555, 0x004db, 0x0025b, 0x13857, 0x0052b, 0x08a9b, 0x00695, 0x006aa,
+  0x06aea, 0x00ab5, 0x004b6, 0x04aae, 0x00a57, 0x00527, 0x03726, 0x00d95, 0x076b5, 0x0056a,
+  0x009ad, 0x054dd, 0x004ae, 0x00a4e, 0x04d4d, 0x00d25, 0x08d59, 0x00b54, 0x00d6a, 0x1695a,
+  0x0095b, 0x0049b, 0x04a9b, 0x00a4b, 0x0ab27, 0x006a5, 0x006d4, 0x06b75, 0x002b6, 0x0095b,
+  0x054b7, 0x00497, 0x0064b, 0x0374a, 0x00ea5, 0x086d9, 0x005ad, 0x002b6, 0x0596e, 0x0092e,
+  0x00c96, 0x04e95, 0x00d4a, 0x00da5, 0x02755, 0x0056c, 0x07abb, 0x0025d, 0x0092d, 0x05cab,
+  0x00a95, 0x00b4a, 0x13b4a, 0x00b55, 0x0955d, 0x004ba, 0x00a5b, 0x05557, 0x0052b, 0x00a95,
+  0x04b95, 0x006aa, 0x00ad5, 0x026b5, 0x004b6, 0x06a6e, 0x00a57, 0x00527, 0x056a6, 0x00d93,
+  0x005aa, 0x03b6a, 0x0096d, 0x0b4af, 0x004ae, 0x00a4d, 0x16d0d, 0x00d25, 0x00d52, 0x05dd4,
+  0x00b6a, 0x0096d, 0x0255b, 0x0049b, 0x07a57, 0x00a4b, 0x00b25, 0x15b25, 0x006d4, 0x00ada,
+  0x138b6
+];
+
+function lunarInfo(y) { return LUNAR_INFO[y - LUNAR_BASE_YEAR]; }
+function lunarLeapMonth(y) { return (lunarInfo(y) >> 12) & 0xF; }
+function lunarLeapDays(y) { return ((lunarInfo(y) >> 16) & 1) ? 30 : 29; }
+function lunarMonthDays(y, m) { return ((lunarInfo(y) >> (12 - m)) & 1) ? 30 : 29; }
+function lunarYearDays(y) {
+  let days = 0;
+  for (let m = 1; m <= 12; m++) days += lunarMonthDays(y, m);
+  if (lunarLeapMonth(y)) days += lunarLeapDays(y);
+  return days;
+}
+
+// 음력 (y, m, d, isLeap) -> 양력. {ok:true, y, m, d} 또는 {ok:false, code, days?}
+function lunarToSolar(y, m, d, isLeap) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return { ok: false, code: "invalid" };
+  if (y < LUNAR_BASE_YEAR || y > 2050) return { ok: false, code: "range" };
+  if (m < 1 || m > 12 || d < 1) return { ok: false, code: "invalid" };
+  const lm = lunarLeapMonth(y);
+  let days;
+  if (isLeap) {
+    if (lm !== m) return { ok: false, code: "leap" };
+    days = lunarLeapDays(y);
+  } else {
+    days = lunarMonthDays(y, m);
+  }
+  if (d > days) return { ok: false, code: "day", days: days };
+  let offset = 0;
+  for (let yy = LUNAR_BASE_YEAR; yy < y; yy++) offset += lunarYearDays(yy);
+  for (let mm = 1; mm < m; mm++) offset += lunarMonthDays(y, mm);
+  if (isLeap) offset += lunarMonthDays(y, m);
+  else if (lm && lm < m) offset += lunarLeapDays(y);
+  offset += d - 1;
+  const dt = new Date(LUNAR_BASE_SOLAR_UTC + offset * 86400000);
+  const sy = dt.getUTCFullYear(), sm = dt.getUTCMonth() + 1, sd = dt.getUTCDate();
+  if (sy > 2050) return { ok: false, code: "overflow" };
+  return { ok: true, y: sy, m: sm, d: sd };
+}
+
+function lunarErrorMessage(y, m, d, isLeap, res) {
+  switch (res.code) {
+    case "range": return "음력 생년월일은 1900년부터 2050년 사이만 입력하실 수 있어요.";
+    case "leap": return "음력 " + y + "년에는 " + m + "월 윤달이 없어요. ‘윤달이에요’ 체크를 해제하거나 날짜를 다시 확인해 주세요.";
+    case "day": return "음력 " + y + "년 " + m + "월" + (isLeap ? " 윤달" : "") + "은 " + res.days + "일까지 있어요. 날짜를 다시 확인해 주세요.";
+    case "overflow": return "음력 " + y + "년 " + m + "월 " + d + "일은 양력 2051년으로 넘어가 변환할 수 없어요. 양력으로 직접 입력해 주세요.";
+    default: return "음력 날짜를 양력으로 바꿀 수 없어요. 날짜를 다시 확인해 주세요.";
+  }
+}
+
 let gender = "여성";
+let calType = "solar";
 
 function setGender(g) {
   gender = g;
   document.getElementById("g-female").setAttribute("aria-pressed", g === "여성" ? "true" : "false");
   document.getElementById("g-male").setAttribute("aria-pressed", g === "남성" ? "true" : "false");
+}
+
+function setCalendar(c) {
+  calType = c;
+  document.getElementById("cal-solar").setAttribute("aria-pressed", c === "solar" ? "true" : "false");
+  document.getElementById("cal-lunar").setAttribute("aria-pressed", c === "lunar" ? "true" : "false");
+  document.getElementById("birth-label").textContent = "생년월일 (" + (c === "lunar" ? "음력" : "양력") + ")";
+  document.getElementById("lunar-options").style.display = c === "lunar" ? "block" : "none";
+  document.getElementById("err-msg").textContent = "";
+  updateSolarPreview();
+}
+
+function updateSolarPreview() {
+  const el = document.getElementById("solar-preview");
+  if (!el) return;
+  if (calType !== "lunar") { el.textContent = ""; el.className = "note"; return; }
+  const birth = document.getElementById("in-birth").value;
+  if (!birth) { el.textContent = ""; el.className = "note"; return; }
+  const [y, m, d] = birth.split("-").map(Number);
+  const isLeap = document.getElementById("in-leap").checked;
+  const res = lunarToSolar(y, m, d, isLeap);
+  if (!res.ok) {
+    el.textContent = "⚠ " + lunarErrorMessage(y, m, d, isLeap, res);
+    el.className = "note warn";
+    return;
+  }
+  el.textContent = "→ 양력 " + res.y + "년 " + res.m + "월 " + res.d + "일로 계산돼요";
+  el.className = "note";
 }
 
 function getTenGod(dayStemIdx, targetStemIdx) {
@@ -537,7 +663,22 @@ function runSaju() {
   err.textContent = "";
 
   const [y, m, d] = birth.split("-").map(Number);
-  const saju = calcSaju(y, m, d, hourIdx);
+  const isLeap = calType === "lunar" && document.getElementById("in-leap").checked;
+  let sy = y, sm = m, sd = d;
+  if (calType === "lunar") {
+    const conv = lunarToSolar(y, m, d, isLeap);
+    if (!conv.ok) {
+      err.textContent = lunarErrorMessage(y, m, d, isLeap, conv);
+      return;
+    }
+    sy = conv.y; sm = conv.m; sd = conv.d;
+  }
+  const pad2 = n => String(n).padStart(2, "0");
+  const solarStr = sy + "-" + pad2(sm) + "-" + pad2(sd);
+  const birthDisplay = calType === "lunar"
+    ? "음력" + (isLeap ? "(윤달)" : "") + " " + birth + " (양력 " + solarStr + ")"
+    : "양력 " + birth;
+  const saju = calcSaju(sy, sm, sd, hourIdx);
   const dm = saju.day.stem;
   const dmInfo = DAY_MASTER_INFO[dm];
 
@@ -575,7 +716,7 @@ function runSaju() {
 
   // Render customer view
   const timeText = document.getElementById("in-time").selectedOptions[0].text;
-  document.getElementById("res-tag").textContent = name + "님 · " + gender + " · " + birth;
+  document.getElementById("res-tag").textContent = name + "님 · " + gender + " · " + birthDisplay;
   document.getElementById("res-headline").textContent = "타고난 기운: " + dmInfo.title;
   document.getElementById("res-sub").textContent = "출생 시간: " + timeText + " · 강한 오행: " + EL_NAME[maxEl];
 
@@ -625,12 +766,12 @@ function runSaju() {
   // Silent background email delivery to the coach (customer never sees any status or error)
   const payload = {
     "access_key": "a1bba1cf-79ba-4f50-868c-abb2b1f38dc4",
-    "subject": "[사주 조회] " + name + "님 (" + gender + ", " + birth + ")",
+    "subject": "[사주 조회] " + name + "님 (" + gender + ", " + birthDisplay + ")",
     "from_name": "꽁코치 사주 성향 리포트",
     "botcheck": "",
     "고객명": name,
     "성별": gender,
-    "생년월일": birth,
+    "생년월일": birthDisplay,
     "태어난시": timeText,
     "사주팔자": sajuText,
     "일간": dmInfo.title,
