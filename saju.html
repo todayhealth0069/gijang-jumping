@@ -624,9 +624,10 @@ function runSaju() {
 
   // Silent background email delivery to the coach (customer never sees any status or error)
   const payload = {
-    "_subject": "[사주 조회] " + name + "님 (" + gender + ", " + birth + ")",
-    "_captcha": "false",
-    "_template": "table",
+    "access_key": "a1bba1cf-79ba-4f50-868c-abb2b1f38dc4",
+    "subject": "[사주 조회] " + name + "님 (" + gender + ", " + birth + ")",
+    "from_name": "꽁코치 사주 성향 리포트",
+    "botcheck": "",
     "고객명": name,
     "성별": gender,
     "생년월일": birth,
@@ -640,7 +641,7 @@ function runSaju() {
     "다이어트방향": dmInfo.diet + " (" + EL_HEALTH[maxEl] + ")",
     "대화스크립트": "오프닝: " + script1 + "\n\n다이어트 연결: " + script2 + "\n\n부업/소개 연결: " + script3
   };
-  fetch("https://formsubmit.co/ajax/khyglory1228@naver.com", {
+  fetch("https://api.web3forms.com/submit", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
