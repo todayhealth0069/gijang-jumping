@@ -489,9 +489,16 @@ textarea.field { min-height: 88px; resize: vertical; }
   flex-direction: column;
   gap: 10px;
 }
+.btn-sms-main {
+  width: 100%;
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 700;
+}
 @media (min-width: 600px) {
-  .send-actions { flex-direction: row; }
+  .send-actions { flex-direction: row; flex-wrap: wrap; }
   .send-actions .btn { flex: 1; }
+  .send-actions .btn-sms-main { flex: 1 1 100%; }
 }
 .toast {
   margin-top: 10px;
@@ -901,13 +908,13 @@ textarea.field { min-height: 88px; resize: vertical; }
 
         <div id="sms-ready-box" style="display:none; margin-top: 16px;">
           <p class="q-title" style="color:var(--yellow); margin-bottom:8px;">전송할 문자 내용 확인</p>
-          <div class="summary-box" id="summary-box"></div>
-          <div class="send-actions">
-            <a class="btn btn-primary" id="sms-link" href="sms:01086450069">문자로 바로 보내기</a>
+          <div class="send-actions" style="margin-bottom: 10px;">
+            <a class="btn btn-primary btn-sms-main" id="sms-link" href="sms:01086450069">문자로 바로 보내기</a>
             <button type="button" class="btn btn-yellow" onclick="selectMemo()">문구 전체 선택</button>
           </div>
-          <p class="consent-note" style="margin-top:10px;"><strong>문자로 바로 보내기</strong>를 누르면 설문 내용이 자동 복사된 뒤 휴대폰 문자 앱이 <strong>010-8645-0069</strong> 수신·내용 자동 입력 상태로 열려요. (복사가 안 되면 문구 전체 선택 후 복사해 주세요)</p>
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
+          <p class="consent-note" style="margin-top:6px;"><strong>문자로 바로 보내기</strong>를 누르면 설문 내용이 자동 복사된 뒤 휴대폰 문자 앱이 <strong>010-8645-0069</strong> 수신·내용 자동 입력 상태로 열려요. (복사가 안 되면 문구 전체 선택 후 복사해 주세요)</p>
+          <div class="summary-box" id="summary-box" style="margin-top: 12px;"></div>
         </div>
       </div>
 
@@ -1134,46 +1141,47 @@ function validateStep(step) {
 }
 
 function buildSmsBody() {
-  const val = id => document.getElementById(id).value.trim();
-  const lines = ["[기장점핑&힐링다이어트 상담신청]"];
+  const val = id => document.getElementById(id).value.trim().replace(/\s+/g, " ");
+  const lines = ["[기장점핑 힐링다이어트 상담신청]"];
   const prog = state.programType === "다이어트프로그램"
     ? "다이어트프로그램 (" + (state.dietPlan || "미선택") + ")"
     : (state.programType || "미선택");
-  lines.push("• 프로그램: " + prog);
-  lines.push("• 이름: " + val("in-name"));
-  lines.push("• 연락처: " + val("in-phone"));
-  lines.push("• 지역: " + val("in-region"));
+  lines.push("- 프로그램: " + prog);
+  lines.push("- 이름: " + val("in-name"));
+  lines.push("- 연락처: " + val("in-phone"));
+  lines.push("- 지역: " + val("in-region"));
 
   const bodyParts = [];
   if (val("in-height")) bodyParts.push("키 " + val("in-height") + "cm");
   if (state.q2_age) bodyParts.push(state.q2_age);
   if (val("in-weight")) bodyParts.push("현재 " + val("in-weight") + "kg");
   if (val("in-target")) bodyParts.push("목표 " + val("in-target") + "kg");
-  if (bodyParts.length) lines.push("• 신체정보: " + bodyParts.join(" / "));
-  if (state.q5_change) lines.push("• 최근 6개월 변화: " + state.q5_change);
+  if (bodyParts.length) lines.push("- 신체정보: " + bodyParts.join(" / "));
+  if (state.q5_change) lines.push("- 6개월 변화: " + state.q5_change);
 
-  if (state.q6_meal) lines.push("• 식사패턴: " + state.q6_meal);
-  if (state.q7_sleep) lines.push("• 수면: " + state.q7_sleep);
-  if (state.q8_exercise) lines.push("• 운동습관: " + state.q8_exercise);
-  if (state.q15_constip) lines.push("• 변비: " + state.q15_constip);
+  if (state.q6_meal) lines.push("- 식사패턴: " + state.q6_meal);
+  if (state.q7_sleep) lines.push("- 수면: " + state.q7_sleep);
+  if (state.q8_exercise) lines.push("- 운동습관: " + state.q8_exercise);
+  if (state.q15_constip) lines.push("- 변비: " + state.q15_constip);
 
-  if (state.q9_history.length) lines.push("• 다이어트 경험: " + state.q9_history.join(", "));
-  if (state.q10_hard.length) lines.push("• 어려웠던 점: " + state.q10_hard.join(", "));
-  if (state.q16_worry.length) lines.push("• 고민 부위: " + state.q16_worry.join(", "));
+  if (state.q9_history.length) lines.push("- 다이어트 경험: " + state.q9_history.join(", "));
+  if (state.q10_hard.length) lines.push("- 어려웠던 점: " + state.q10_hard.join(", "));
+  if (state.q16_worry.length) lines.push("- 고민 부위: " + state.q16_worry.join(", "));
 
-  if (state.q11_disease.length) lines.push("• 진단 질환: " + state.q11_disease.join(", "));
-  if (state.q12_med) lines.push("• 복용 약: " + state.q12_med);
-  if (state.q13_allergy.length) lines.push("• 알레르기: " + state.q13_allergy.join(", "));
-  if (state.q14_preg) lines.push("• 임신/수유: " + state.q14_preg);
+  if (state.q11_disease.length) lines.push("- 진단 질환: " + state.q11_disease.join(", "));
+  if (state.q12_med) lines.push("- 복용 약: " + state.q12_med);
+  if (state.q13_allergy.length) lines.push("- 알레르기: " + state.q13_allergy.join(", "));
+  if (state.q14_preg) lines.push("- 임신/수유: " + state.q14_preg);
 
-  if (state.q17_will) lines.push("• 참여 의지: " + state.q17_will);
-  lines.push("• 연락방법: " + (state.contactMethod || "미선택"));
-  if (val("in-time")) lines.push("• 편한 시간: " + val("in-time"));
-  if (val("in-resolve")) lines.push("• 각오: " + val("in-resolve"));
-  if (val("in-depositor")) lines.push("• 입금자명: " + val("in-depositor"));
-  if (val("in-address")) lines.push("• 배송주소: " + val("in-address"));
-  lines.push("• 개인정보 동의: 완료");
-  return lines.join("\n");
+  if (state.q17_will) lines.push("- 참여 의지: " + state.q17_will);
+  lines.push("- 연락방법: " + (state.contactMethod || "미선택"));
+  if (val("in-time")) lines.push("- 편한 시간: " + val("in-time"));
+  if (val("in-resolve")) lines.push("- 각오: " + val("in-resolve"));
+  if (val("in-depositor")) lines.push("- 입금자명: " + val("in-depositor"));
+  if (val("in-address")) lines.push("- 배송주소: " + val("in-address"));
+  lines.push("- 개인정보 동의: 완료");
+  // '&'는 일부 안드로이드/삼성 문자 앱에서 SMS URI를 잘라먹으므로 본문에 남기지 않는다.
+  return lines.join("\n").replace(/&/g, " ");
 }
 
 function buildSmsUrl(body) {
@@ -1208,11 +1216,12 @@ function copyTextWithTextarea(text) {
     ta.style.height = "1px";
     ta.style.padding = "0";
     ta.style.border = "0";
-    ta.style.opacity = "0";
+    ta.style.margin = "0";
+    ta.style.opacity = "0.01";
     ta.style.pointerEvents = "none";
     ta.style.fontSize = "16px";
     document.body.appendChild(ta);
-    ta.focus({ preventScroll: true });
+    try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
     ta.select();
     try { ta.setSelectionRange(0, text.length); } catch (e) {}
     ok = document.execCommand("copy");
@@ -1276,14 +1285,25 @@ function selectMemo() {
 }
 
 // "문자로 바로 보내기" 탭: 문자 내용·href를 즉시 새로고침하고,
-// 같은 탭 제스처 안에서 클립보드에 자동 복사한 뒤 sms: 링크는 기본 동작으로 열리게 둔다.
+// 같은 탭 제스처 안에서 클립보드에 자동 복사 완료한 뒤(120ms 여유) 문자 앱으로 이동한다.
 const smsLink = document.getElementById("sms-link");
 if (smsLink) {
-  smsLink.addEventListener("click", () => {
+  smsLink.addEventListener("click", (e) => {
+    e.preventDefault();
     const body = refreshSmsPreview();
-    smsLink.setAttribute("href", buildSmsUrl(body));
-    copyTextAuto(body);
-    showToast("설문 내용을 자동 복사했어요! 문자 앱이 열리면 바로 보내거나, 비어 있으면 붙여넣기 해 주세요.");
+    const smsUrl = buildSmsUrl(body);
+    smsLink.setAttribute("href", smsUrl);
+    const copied = copyTextWithTextarea(body);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        const result = navigator.clipboard.writeText(body);
+        if (result && typeof result.catch === "function") result.catch(() => {});
+      } catch (err) {}
+    }
+    showToast(copied
+      ? "문자 내용을 복사했어요! 문자 앱이 열리면 그대로 보내 주세요."
+      : "문자 앱이 열리면 내용을 확인하고, 비어 있으면 '문구 전체 선택' 후 복사해 주세요.");
+    setTimeout(() => { window.location.href = smsUrl; }, 120);
   });
 }
 
