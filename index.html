@@ -906,7 +906,7 @@ textarea.field { min-height: 88px; resize: vertical; }
             <a class="btn btn-primary" id="sms-link" href="sms:01086450069">문자로 바로 보내기</a>
             <button type="button" class="btn btn-yellow" onclick="selectMemo()">문구 전체 선택</button>
           </div>
-          <p class="consent-note" style="margin-top:10px;"><strong>문자로 바로 보내기</strong>를 누르면 휴대폰 문자 앱이 <strong>010-8645-0069</strong> 수신·내용 자동 입력 상태로 열려요. (PC에선 문구 선택 후 복사해 주세요)</p>
+          <p class="consent-note" style="margin-top:10px;"><strong>문자로 바로 보내기</strong>를 누르면 설문 내용이 자동 복사된 뒤 휴대폰 문자 앱이 <strong>010-8645-0069</strong> 수신·내용 자동 입력 상태로 열려요. (복사가 안 되면 문구 전체 선택 후 복사해 주세요)</p>
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -1187,6 +1187,59 @@ function refreshSmsPreview() {
   document.getElementById("summary-box").textContent = body;
   const link = document.getElementById("sms-link");
   if (link) link.setAttribute("href", buildSmsUrl(body));
+  return body;
+}
+
+// 임시 textarea + execCommand("copy") 동기 복사 (탭 제스처 안에서 바로 실행)
+function copyTextWithTextarea(text) {
+  let ta = null;
+  let ok = false;
+  try {
+    ta = document.createElement("textarea");
+    ta.value = text;
+    ta.readOnly = true;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.tabIndex = -1;
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.width = "1px";
+    ta.style.height = "1px";
+    ta.style.padding = "0";
+    ta.style.border = "0";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    ta.style.fontSize = "16px";
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) {}
+    ok = document.execCommand("copy");
+  } catch (e) {
+    ok = false;
+  } finally {
+    if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+  }
+  return ok;
+}
+
+// 자동 복사: 탭 제스처 안에서 동기 textarea 복사를 먼저 실행하고,
+// navigator.clipboard.writeText가 있으면 함께 사용해
+// Samsung Internet, Chrome Android, iOS Safari 모두에서 복사되게 한다.
+function copyTextAuto(text) {
+  if (!text) return false;
+  const syncOk = copyTextWithTextarea(text);
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      const result = navigator.clipboard.writeText(text);
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch (e) {
+      // 동기 textarea 복사가 이미 처리함
+    }
+    return true;
+  }
+  return syncOk;
 }
 
 function nextStep() {
@@ -1196,10 +1249,11 @@ function nextStep() {
     renderStep();
     document.getElementById("consult").scrollIntoView({ behavior: "smooth", block: "start" });
   } else {
-    refreshSmsPreview();
+    const body = refreshSmsPreview();
     const box = document.getElementById("sms-ready-box");
     box.style.display = "block";
-    showToast("준비됐어요! '문자로 바로 보내기'를 누르시면 문자 앱이 열려요.");
+    copyTextAuto(body);
+    showToast("내용을 자동 복사했어요! '문자로 바로 보내기'를 누르거나 문자 앱에 붙여넣어 보내 주세요.");
     box.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 }
@@ -1219,6 +1273,18 @@ function selectMemo() {
     sel.addRange(range);
   }
   showToast("위 문구를 길게 눌러 복사한 뒤 010-8645-0069로 보내 주세요.");
+}
+
+// "문자로 바로 보내기" 탭: 문자 내용·href를 즉시 새로고침하고,
+// 같은 탭 제스처 안에서 클립보드에 자동 복사한 뒤 sms: 링크는 기본 동작으로 열리게 둔다.
+const smsLink = document.getElementById("sms-link");
+if (smsLink) {
+  smsLink.addEventListener("click", () => {
+    const body = refreshSmsPreview();
+    smsLink.setAttribute("href", buildSmsUrl(body));
+    copyTextAuto(body);
+    showToast("설문 내용을 자동 복사했어요! 문자 앱이 열리면 바로 보내거나, 비어 있으면 붙여넣기 해 주세요.");
+  });
 }
 
 renderStep();
